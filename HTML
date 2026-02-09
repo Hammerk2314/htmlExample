@@ -1,0 +1,883 @@
+  <!DOCTYPE html>                                                               
+  <html lang="en">                                                              
+  <head>                                                                        
+      <meta charset="UTF-8">                                                    
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">    
+      <title>{% block title %}Trade Reconciliation{% endblock %}</title>        
+      <link rel="stylesheet" href="{{ url_for('static',                         
+  filename='css/style.css') }}">                                                
+  </head>                                                                       
+  <body>                                                                        
+      <nav class="navbar">                                                      
+          <div class="nav-brand">                                               
+              <a href="{{ url_for('index') }}">Trade Reconciliation</a>         
+          </div>                                                                
+          <ul class="nav-links">                                                
+              <li><a href="{{ url_for('index') }}" {% if request.endpoint ==    
+  'index' %}class="active"{% endif %}>Dashboard</a></li>                        
+              <li><a href="{{ url_for('upload') }}" {% if request.endpoint ==   
+  'upload' %}class="active"{% endif %}>Upload</a></li>                          
+              <li><a href="/output" {% if request.endpoint == 'output'          
+  %}class="active"{% endif %}>Output</a></li>                                   
+              <li><a href="{{ url_for('manual_cancels') }}" {% if               
+  request.endpoint == 'manual_cancels' %}class="active"{% endif %}>Manual       
+  Cancels</a></li>                                                              
+              <li><a href="{{ url_for('history') }}" {% if request.endpoint ==  
+  'history' %}class="active"{% endif %}>History</a></li>                        
+          </ul>                                                                 
+      </nav>                                                                    
+                                                                                
+      <main class="container">                                                  
+          {% with messages = get_flashed_messages(with_categories=true) %}      
+              {% if messages %}                                                 
+                  <div class="flash-messages">                                  
+                      {% for category, message in messages %}                   
+                          <div class="flash flash-{{ category }}">              
+                              {{ message }}                                     
+                              <button class="flash-close"                       
+  onclick="this.parentElement.remove()">&times;</button>                        
+                          </div>                                                
+                      {% endfor %}                                              
+                  </div>                                                        
+              {% endif %}                                                       
+          {% endwith %}                                                         
+                                                                                
+          {% block content %}{% endblock %}                                     
+      </main>                                                                   
+                                                                                
+      <footer class="footer">                                                   
+          <p>Trade Reconciliation System v1.0</p>                               
+      </footer>                                                                 
+                                                                                
+      {% block scripts %}{% endblock %}                                         
+  </body>                                                                       
+  </html>           
+
+  ---                                                                           
+  2. index.html                                                                 
+                                                                                
+  {% extends "base.html" %}                                                     
+                                                                                
+  {% block title %}Dashboard - Trade Reconciliation{% endblock %}               
+                                                                                
+  {% block content %}                                                           
+  <div class="dashboard-simple">                                                
+      {% if reports %}                                                          
+      <div class="latest-status">                                               
+          <h2>Latest: {{ reports[0].date }}</h2>                                
+          <div class="status-actions">                                          
+              <a href="{{ url_for('results', date=reports[0].filename[:8]) }}"  
+  class="btn btn-small">View Details</a>                                        
+              <a href="/output" class="btn btn-small btn-primary">Go to         
+  Output</a>                                                                    
+          </div>                                                                
+      </div>                                                                    
+      {% endif %}                                                               
+                                                                                
+      <div class="main-action">                                                 
+          <a href="{{ url_for('upload') }}" class="btn btn-primary btn-xlarge"> 
+              Upload Trade File                                                 
+          </a>                                                                  
+          <p class="hint">Upload today's trade export to run reconciliation</p> 
+      </div>                                                                    
+                                                                                
+      {% if not reports %}                                                      
+      <p class="empty-state">No reconciliations yet. Upload a trade file to get 
+  started.</p>                                                                  
+      {% endif %}                                                               
+  </div>                                                                        
+  {% endblock %}                                                                
+                                                                                
+  ---                                                                           
+  3. upload.html                                                                
+                                                                                
+  {% extends "base.html" %}                                                     
+                                                                                
+  {% block title %}Upload Trade File - Trade Reconciliation{% endblock %}       
+                                                                                
+  {% block content %}                                                           
+  <div class="upload-page">                                                     
+      <h1>Upload Trade Export</h1>                                              
+                                                                                
+      <div class="upload-container">                                            
+          <form method="POST" enctype="multipart/form-data" id="upload-form">   
+              <div class="drop-zone" id="drop-zone">                            
+                  <div class="drop-zone-content">                               
+                      <div class="drop-icon">&#128194;</div>                    
+                      <p>Drag and drop your trade file here</p>                 
+                      <p class="drop-hint">or click to browse</p>               
+                      <p class="file-types">Accepts: CSV, XLSX, XLS</p>         
+                  </div>                                                        
+                  <input type="file" name="file" id="file-input"                
+  accept=".csv,.xlsx,.xls" required>                                            
+              </div>                                                            
+                                                                                
+              <div id="file-preview" class="file-preview hidden">               
+                  <div class="file-info">                                       
+                      <span class="file-icon">&#128196;</span>                  
+                      <span class="file-name" id="file-name"></span>            
+                      <button type="button" class="btn-remove"                  
+  id="remove-file">&times;</button>                                             
+                  </div>                                                        
+              </div>                                                            
+                                                                                
+              <button type="submit" class="btn btn-primary btn-large"           
+  id="submit-btn" disabled>                                                     
+                  Run Reconciliation                                            
+              </button>                                                         
+          </form>                                                               
+      </div>                                                                    
+                                                                                
+      <div class="upload-help">                                                 
+          <h3>Expected File Format</h3>                                         
+          <table class="help-table">                                            
+              <thead>                                                           
+                  <tr>                                                          
+                      <th>Column</th>                                           
+                      <th>Type</th>                                             
+                      <th>Description</th>                                      
+                  </tr>                                                         
+              </thead>                                                          
+              <tbody>                                                           
+                  <tr><td>TickerID</td><td>String</td><td>Ticker                
+  symbol</td></tr>                                                              
+                  <tr><td>Side</td><td>String</td><td>Buy, Buy Cover, Sell, Sell
+   Short</td></tr>                                                              
+                  <tr><td>Qty</td><td>Number</td><td>Current quantity</td></tr> 
+                  <tr><td>OrigQty</td><td>Number</td><td>Original               
+  quantity</td></tr>                                                            
+                  <tr><td>Status</td><td>String</td><td>Completed, Cancel,      
+  Cancel/Partial</td></tr>                                                      
+                  <tr><td>Ref ID</td><td>String</td><td>Reference ID</td></tr>  
+                  <tr><td>LastFillTime</td><td>Time</td><td>Time of last        
+  fill</td></tr>                                                                
+              </tbody>                                                          
+          </table>                                                              
+      </div>                                                                    
+  </div>                                                                        
+  {% endblock %}                                                                
+                                                                                
+  {% block scripts %}                                                           
+  <script>                                                                      
+      const dropZone = document.getElementById('drop-zone');                    
+      const fileInput = document.getElementById('file-input');                  
+      const filePreview = document.getElementById('file-preview');              
+      const fileName = document.getElementById('file-name');                    
+      const removeBtn = document.getElementById('remove-file');                 
+      const submitBtn = document.getElementById('submit-btn');                  
+                                                                                
+      // Click to browse                                                        
+      dropZone.addEventListener('click', () => fileInput.click());              
+                                                                                
+      // Drag and drop handlers                                                 
+      dropZone.addEventListener('dragover', (e) => {                            
+          e.preventDefault();                                                   
+          dropZone.classList.add('dragover');                                   
+      });                                                                       
+                                                                                
+      dropZone.addEventListener('dragleave', () => {                            
+          dropZone.classList.remove('dragover');                                
+      });                                                                       
+                                                                                
+      dropZone.addEventListener('drop', (e) => {                                
+          e.preventDefault();                                                   
+          dropZone.classList.remove('dragover');                                
+          const files = e.dataTransfer.files;                                   
+          if (files.length > 0) {                                               
+              fileInput.files = files;                                          
+              showFilePreview(files[0]);                                        
+          }                                                                     
+      });                                                                       
+                                                                                
+      // File input change                                                      
+      fileInput.addEventListener('change', (e) => {                             
+          if (e.target.files.length > 0) {                                      
+              showFilePreview(e.target.files[0]);                               
+          }                                                                     
+      });                                                                       
+                                                                                
+      // Remove file                                                            
+      removeBtn.addEventListener('click', (e) => {                              
+          e.stopPropagation();                                                  
+          fileInput.value = '';                                                 
+          hideFilePreview();                                                    
+      });                                                                       
+                                                                                
+      function showFilePreview(file) {                                          
+          fileName.textContent = file.name;                                     
+          filePreview.classList.remove('hidden');                               
+          dropZone.classList.add('has-file');                                   
+          submitBtn.disabled = false;                                           
+      }                                                                         
+                                                                                
+      function hideFilePreview() {                                              
+          filePreview.classList.add('hidden');                                  
+          dropZone.classList.remove('has-file');                                
+          submitBtn.disabled = true;                                            
+      }                                                                         
+                                                                                
+      // Form submission loading state                                          
+      document.getElementById('upload-form').addEventListener('submit',         
+  function() {                                                                  
+          submitBtn.disabled = true;                                            
+          submitBtn.textContent = 'Processing...';                              
+      });                                                                       
+  </script>                                                                     
+  {% endblock %}                                                                
+                                                                                
+  ---                                                                           
+  4. results.html                                                               
+                                                                                
+  {% extends "base.html" %}                                                     
+                                                                                
+  {% block title %}Results {{ date }} - Trade Reconciliation{% endblock %}      
+                                                                                
+  {% block content %}                                                           
+  <div class="results-page">                                                    
+      <div class="results-header">                                              
+          <h1>Reconciliation Results</h1>                                       
+          <p class="results-date">{{ date[:4] }}-{{ date[4:6] }}-{{ date[6:]    
+  }}</p>                                                                        
+      </div>                                                                    
+                                                                                
+      <div class="tabs">                                                        
+          <button class="tab-btn active" data-tab="summary">Summary</button>    
+          <button class="tab-btn" data-tab="completed">Completed</button>       
+          <button class="tab-btn" data-tab="cancelled">Cancelled</button>       
+          <button class="tab-btn" data-tab="diff">Changes</button>              
+          <button class="tab-btn" data-tab="missing">Missing</button>           
+          <button class="tab-btn" data-tab="warnings">Warnings</button>         
+      </div>                                                                    
+                                                                                
+      <div class="tab-content active" id="summary">                             
+          <div class="summary-actions">                                         
+              <a href="{{ url_for('download_report', date=date,                 
+  report_type='summary') }}" class="btn btn-small">Download</a>                 
+          </div>                                                                
+          <pre class="summary-text">{{ summary }}</pre>                         
+      </div>                                                                    
+                                                                                
+      <div class="tab-content" id="completed">                                  
+          <div class="table-header">                                            
+              <h3>Completed Orders ({{ completed.data|length }})</h3>           
+              <a href="{{ url_for('download_report', date=date,                 
+  report_type='completed') }}" class="btn btn-small">Download CSV</a>           
+          </div>                                                                
+          {% if completed.data %}                                               
+              <div class="table-wrapper">                                       
+                  <table class="data-table">                                    
+                      <thead>                                                   
+                          <tr>                                                  
+                              {% for col in completed.columns %}                
+                              <th>{{ col }}</th>                                
+                              {% endfor %}                                      
+                          </tr>                                                 
+                      </thead>                                                  
+                      <tbody>                                                   
+                          {% for row in completed.data %}                       
+                          <tr>                                                  
+                              {% for col in completed.columns %}                
+                              <td>{{ row[col] }}</td>                           
+                              {% endfor %}                                      
+                          </tr>                                                 
+                          {% endfor %}                                          
+                      </tbody>                                                  
+                  </table>                                                      
+              </div>                                                            
+          {% else %}                                                            
+              <p class="empty-state">No completed orders</p>                    
+          {% endif %}                                                           
+      </div>                                                                    
+                                                                                
+      <div class="tab-content" id="cancelled">                                  
+          <div class="table-header">                                            
+              <h3>Cancelled Orders ({{ cancelled.data|length }})</h3>           
+              <a href="{{ url_for('download_report', date=date,                 
+  report_type='cancelled') }}" class="btn btn-small">Download CSV</a>           
+          </div>                                                                
+          {% if cancelled.data %}                                               
+              <div class="table-wrapper">                                       
+                  <table class="data-table">                                    
+                      <thead>                                                   
+                          <tr>                                                  
+                              {% for col in cancelled.columns %}                
+                              <th>{{ col }}</th>                                
+                              {% endfor %}                                      
+                          </tr>                                                 
+                      </thead>                                                  
+                      <tbody>                                                   
+                          {% for row in cancelled.data %}                       
+                          <tr>                                                  
+                              {% for col in cancelled.columns %}                
+                              <td>{{ row[col] }}</td>                           
+                              {% endfor %}                                      
+                          </tr>                                                 
+                          {% endfor %}                                          
+                      </tbody>                                                  
+                  </table>                                                      
+              </div>                                                            
+          {% else %}                                                            
+              <p class="empty-state">No cancelled orders</p>                    
+          {% endif %}                                                           
+      </div>                                                                    
+                                                                                
+      <div class="tab-content" id="diff">                                       
+          <div class="table-header">                                            
+              <h3>Field Changes ({{ diff.data|length }})</h3>                   
+              <a href="{{ url_for('download_report', date=date,                 
+  report_type='diff') }}" class="btn btn-small">Download CSV</a>                
+          </div>                                                                
+          {% if diff.data %}                                                    
+              <div class="table-wrapper">                                       
+                  <table class="data-table">                                    
+                      <thead>                                                   
+                          <tr>                                                  
+                              {% for col in diff.columns %}                     
+                              <th>{{ col }}</th>                                
+                              {% endfor %}                                      
+                          </tr>                                                 
+                      </thead>                                                  
+                      <tbody>                                                   
+                          {% for row in diff.data %}                            
+                          <tr>                                                  
+                              {% for col in diff.columns %}                     
+                              <td>{{ row[col] }}</td>                           
+                              {% endfor %}                                      
+                          </tr>                                                 
+                          {% endfor %}                                          
+                      </tbody>                                                  
+                  </table>                                                      
+              </div>                                                            
+          {% else %}                                                            
+              <p class="empty-state">No changes detected</p>                    
+          {% endif %}                                                           
+      </div>                                                                    
+                                                                                
+      <div class="tab-content" id="missing">                                    
+          <div class="table-header">                                            
+              <h3>Missing Orders - Need Review ({{ missing.data|length }})</h3> 
+              <a href="{{ url_for('download_report', date=date,                 
+  report_type='missing') }}" class="btn btn-small">Download CSV</a>             
+          </div>                                                                
+          {% if missing.data %}                                                 
+              <p class="missing-help">These orders were active yesterday but are
+   missing today. Review each one and either acknowledge it (if it's a valid    
+  cancel) or investigate further.</p>                                           
+              <div class="table-wrapper">                                       
+                  <table class="data-table">                                    
+                      <thead>                                                   
+                          <tr>                                                  
+                              <th>TickerID</th>                                 
+                              <th>Side</th>                                     
+                              <th>Yesterday Status</th>                         
+                              <th>Yesterday Qty</th>                            
+                              <th>Action</th>                                   
+                          </tr>                                                 
+                      </thead>                                                  
+                      <tbody>                                                   
+                          {% for row in missing.data %}                         
+                          <tr class="row-warning">                              
+                              <td>{{ row.TickerID }}</td>                       
+                              <td>{{ row.Side }}</td>                           
+                              <td>{{ row.YesterdayStatus }}</td>                
+                              <td>{{ row.YesterdayQty }}</td>                   
+                              <td>                                              
+                                  <button class="btn btn-small btn-primary"     
+  onclick="showAcknowledgeModal('{{ row.TickerID }}', '{{ row.Side }}')">       
+                                      Acknowledge                               
+                                  </button>                                     
+                              </td>                                             
+                          </tr>                                                 
+                          {% endfor %}                                          
+                      </tbody>                                                  
+                  </table>                                                      
+              </div>                                                            
+          {% else %}                                                            
+              <p class="empty-state">No missing orders - all reconciled!</p>    
+          {% endif %}                                                           
+      </div>                                                                    
+                                                                                
+      <!-- Acknowledge Modal -->                                                
+      <div id="acknowledge-modal" class="modal hidden">                         
+          <div class="modal-content">                                           
+              <h3>Acknowledge Missing Order</h3>                                
+              <p id="modal-order-info"></p>                                     
+              <p class="modal-hint">This will mark the order as intentionally   
+  removed (verbal cancel, etc.)</p>                                             
+              <form method="POST" action="/acknowledge-missing">                
+                  <input type="hidden" name="ticker" id="modal-ticker">         
+                  <input type="hidden" name="side" id="modal-side">             
+                  <input type="hidden" name="return_date" value="{{ date }}">   
+                                                                                
+                  <div class="form-group">                                      
+                      <label for="modal-reason">Reason (optional)</label>       
+                      <input type="text" name="reason" id="modal-reason"        
+  placeholder="e.g., Verbal cancel from PM">                                    
+                  </div>                                                        
+                                                                                
+                  <div class="form-group">                                      
+                      <label for="modal-entered-by">Your Name (optional)</label>
+                      <input type="text" name="entered_by" id="modal-entered-by"
+   placeholder="e.g., JSmith">                                                  
+                  </div>                                                        
+                                                                                
+                  <div class="modal-actions">                                   
+                      <button type="button" class="btn btn-secondary"           
+  onclick="hideAcknowledgeModal()">Cancel</button>                              
+                      <button type="submit" class="btn                          
+  btn-primary">Acknowledge</button>                                             
+                  </div>                                                        
+              </form>                                                           
+          </div>                                                                
+      </div>                                                                    
+                                                                                
+      <div class="tab-content" id="warnings">                                   
+          <div class="table-header">                                            
+              <h3>Warnings</h3>                                                 
+              <a href="{{ url_for('download_report', date=date,                 
+  report_type='warnings') }}" class="btn btn-small">Download</a>                
+          </div>                                                                
+          {% if warnings %}                                                     
+              <pre class="warnings-text">{{ warnings }}</pre>                   
+          {% else %}                                                            
+              <p class="empty-state">No warnings</p>                            
+          {% endif %}                                                           
+      </div>                                                                    
+  </div>                                                                        
+  {% endblock %}                                                                
+                                                                                
+  {% block scripts %}                                                           
+  <script>                                                                      
+      // Tab switching                                                          
+      const tabBtns = document.querySelectorAll('.tab-btn');                    
+      const tabContents = document.querySelectorAll('.tab-content');            
+                                                                                
+      tabBtns.forEach(btn => {                                                  
+          btn.addEventListener('click', () => {                                 
+              const tabId = btn.dataset.tab;                                    
+                                                                                
+              tabBtns.forEach(b => b.classList.remove('active'));               
+              tabContents.forEach(c => c.classList.remove('active'));           
+                                                                                
+              btn.classList.add('active');                                      
+              document.getElementById(tabId).classList.add('active');           
+          });                                                                   
+      });                                                                       
+                                                                                
+      // Acknowledge modal                                                      
+      function showAcknowledgeModal(ticker, side) {                             
+          document.getElementById('modal-ticker').value = ticker;               
+          document.getElementById('modal-side').value = side;                   
+          document.getElementById('modal-order-info').textContent = `Order:     
+  ${ticker} | ${side}`;                                                         
+                                                                                
+  document.getElementById('acknowledge-modal').classList.remove('hidden');      
+      }                                                                         
+                                                                                
+      function hideAcknowledgeModal() {                                         
+          document.getElementById('acknowledge-modal').classList.add('hidden'); 
+          document.getElementById('modal-reason').value = '';                   
+          document.getElementById('modal-entered-by').value = '';               
+      }                                                                         
+                                                                                
+      // Close modal on outside click                                           
+      document.getElementById('acknowledge-modal').addEventListener('click',    
+  function(e) {                                                                 
+          if (e.target === this) {                                              
+              hideAcknowledgeModal();                                           
+          }                                                                     
+      });                                                                       
+  </script>                                                                     
+  {% endblock %}                                                                
+                                                                                
+  ---                                                                           
+  5. output.html                                                                
+                                                                                
+  {% extends "base.html" %}                                                     
+                                                                                
+  {% block title %}Output - Trade Reconciliation{% endblock %}                  
+                                                                                
+  {% block content %}                                                           
+  <div class="output-page">                                                     
+      <div class="output-header">                                               
+          <h1>Output</h1>                                                       
+          {% if available_dates %}                                              
+          <div class="date-selector">                                           
+              <label for="date-select">Date:</label>                            
+              <select id="date-select" onchange="window.location.href='/output/'
+   + this.value">                                                               
+                  {% for d in available_dates %}                                
+                  <option value="{{ d.date }}" {% if selected_date and d.date ==
+   selected_date.date %}selected{% endif %}>                                    
+                      {{ d.display }}                                           
+                  </option>                                                     
+                  {% endfor %}                                                  
+              </select>                                                         
+          </div>                                                                
+          {% endif %}                                                           
+      </div>                                                                    
+                                                                                
+      {% if not selected_date %}                                                
+      <p class="empty-state">No reconciliation data available. Upload a trade   
+  file first.</p>                                                               
+      {% else %}                                                                
+                                                                                
+      <div class="output-section">                                              
+          <div class="section-header">                                          
+              <h2>Completed Orders ({{ completed.data|length }})</h2>           
+              <div class="section-actions">                                     
+                  <button class="btn btn-small"                                 
+  onclick="copyTableToClipboard('completed-table')">Copy for Email</button>     
+                  <a href="/download/{{ selected_date.date }}/completed"        
+  class="btn btn-small btn-primary">Download CSV</a>                            
+              </div>                                                            
+          </div>                                                                
+          <p class="section-hint">Use "Download CSV" for trade system upload.   
+  Use "Copy for Email" to paste into your email.</p>                            
+                                                                                
+          {% if completed.data %}                                               
+          <div class="table-wrapper">                                           
+              <table class="data-table output-table" id="completed-table">      
+                  <thead>                                                       
+                      <tr>                                                      
+                          {% for col in completed.columns %}                    
+                          <th>{{ col }}</th>                                    
+                          {% endfor %}                                          
+                      </tr>                                                     
+                  </thead>                                                      
+                  <tbody>                                                       
+                      {% for row in completed.data %}                           
+                      <tr>                                                      
+                          {% for col in completed.columns %}                    
+                          <td>{{ row[col] }}</td>                               
+                          {% endfor %}                                          
+                      </tr>                                                     
+                      {% endfor %}                                              
+                  </tbody>                                                      
+              </table>                                                          
+          </div>                                                                
+          {% else %}                                                            
+          <p class="empty-state">No completed orders</p>                        
+          {% endif %}                                                           
+      </div>                                                                    
+                                                                                
+      <div class="output-section">                                              
+          <div class="section-header">                                          
+              <h2>Cancelled / Partial Orders ({{ cancelled.data|length }})</h2> 
+              <div class="section-actions">                                     
+                  <button class="btn btn-small"                                 
+  onclick="copyTableToClipboard('cancelled-table')">Copy for Email</button>     
+              </div>                                                            
+          </div>                                                                
+                                                                                
+          {% if cancelled.data %}                                               
+          <div class="table-wrapper">                                           
+              <table class="data-table output-table" id="cancelled-table">      
+                  <thead>                                                       
+                      <tr>                                                      
+                          {% for col in cancelled.columns %}                    
+                          <th>{{ col }}</th>                                    
+                          {% endfor %}                                          
+                      </tr>                                                     
+                  </thead>                                                      
+                  <tbody>                                                       
+                      {% for row in cancelled.data %}                           
+                      <tr>                                                      
+                          {% for col in cancelled.columns %}                    
+                          <td>{{ row[col] }}</td>                               
+                          {% endfor %}                                          
+                      </tr>                                                     
+                      {% endfor %}                                              
+                  </tbody>                                                      
+              </table>                                                          
+          </div>                                                                
+          {% else %}                                                            
+          <p class="empty-state">No cancelled orders</p>                        
+          {% endif %}                                                           
+      </div>                                                                    
+                                                                                
+      <div class="output-section email-preview">                                
+          <div class="section-header">                                          
+              <h2>Email Preview</h2>                                            
+              <div class="section-actions">                                     
+                  <button class="btn btn-small btn-primary"                     
+  onclick="copyEmailToClipboard()">Copy Both Tables</button>                    
+              </div>                                                            
+          </div>                                                                
+          <p class="section-hint">Preview of both tables formatted for email.   
+  Click "Copy Both Tables" to copy everything at once.</p>                      
+                                                                                
+          <div class="email-content" id="email-content">                        
+              <p><strong>Trade Recap - {{ selected_date.display }}</strong></p> 
+                                                                                
+              <p><strong>VWAPs ({{ completed.data|length }}):</strong></p>      
+              {% if completed.data %}                                           
+              <table class="email-table" border="1" cellpadding="4"             
+  cellspacing="0">                                                              
+                  <tr>                                                          
+                      {% for col in completed.columns %}                        
+                      <th style="background:#f0f0f0;">{{ col }}</th>            
+                      {% endfor %}                                              
+                  </tr>                                                         
+                  {% for row in completed.data %}                               
+                  <tr>                                                          
+                      {% for col in completed.columns %}                        
+                      <td>{% if col in ['Qty', 'Qty Done', 'OrigQty'] %}{{      
+  row[col]|format_qty }}{% else %}{{ row[col] }}{% endif %}</td>                
+                      {% endfor %}                                              
+                  </tr>                                                         
+                  {% endfor %}                                                  
+              </table>                                                          
+              {% else %}                                                        
+              <p><em>No VWAPs</em></p>                                          
+              {% endif %}                                                       
+                                                                                
+              <br>                                                              
+              <p><strong>Cancelled VWAPs ({{ cancelled.data|length              
+  }}):</strong></p>                                                             
+              {% if cancelled.data %}                                           
+              <table class="email-table" border="1" cellpadding="4"             
+  cellspacing="0">                                                              
+                  <tr>                                                          
+                      {% for col in cancelled.columns %}                        
+                      <th style="background:#f0f0f0;">{{ col }}</th>            
+                      {% endfor %}                                              
+                  </tr>                                                         
+                  {% for row in cancelled.data %}                               
+                  <tr>                                                          
+                      {% for col in cancelled.columns %}                        
+                      <td>{% if col in ['Qty', 'Qty Done', 'OrigQty'] %}{{      
+  row[col]|format_qty }}{% else %}{{ row[col] }}{% endif %}</td>                
+                      {% endfor %}                                              
+                  </tr>                                                         
+                  {% endfor %}                                                  
+              </table>                                                          
+              {% else %}                                                        
+              <p><em>No cancelled VWAPs</em></p>                                
+              {% endif %}                                                       
+          </div>                                                                
+      </div>                                                                    
+                                                                                
+      {% endif %}                                                               
+  </div>                                                                        
+  {% endblock %}                                                                
+                                                                                
+  {% block scripts %}                                                           
+  <script>                                                                      
+  function copyTableToClipboard(tableId) {                                      
+      const table = document.getElementById(tableId);                           
+      const range = document.createRange();                                     
+      range.selectNode(table);                                                  
+      window.getSelection().removeAllRanges();                                  
+      window.getSelection().addRange(range);                                    
+                                                                                
+      try {                                                                     
+          document.execCommand('copy');                                         
+          showCopyNotification('Table copied to clipboard!');                   
+      } catch (err) {                                                           
+          showCopyNotification('Failed to copy', true);                         
+      }                                                                         
+                                                                                
+      window.getSelection().removeAllRanges();                                  
+  }                                                                             
+                                                                                
+  function copyEmailToClipboard() {                                             
+      const content = document.getElementById('email-content');                 
+      const range = document.createRange();                                     
+      range.selectNode(content);                                                
+      window.getSelection().removeAllRanges();                                  
+      window.getSelection().addRange(range);                                    
+                                                                                
+      try {                                                                     
+          document.execCommand('copy');                                         
+          showCopyNotification('Email content copied to clipboard!');           
+      } catch (err) {                                                           
+          showCopyNotification('Failed to copy', true);                         
+      }                                                                         
+                                                                                
+      window.getSelection().removeAllRanges();                                  
+  }                                                                             
+                                                                                
+  function showCopyNotification(message, isError) {                             
+      // Remove existing notification                                           
+      const existing = document.querySelector('.copy-notification');            
+      if (existing) existing.remove();                                          
+                                                                                
+      const notification = document.createElement('div');                       
+      notification.className = 'copy-notification' + (isError ? ' error' : ''); 
+      notification.textContent = message;                                       
+      document.body.appendChild(notification);                                  
+                                                                                
+      setTimeout(() => notification.remove(), 2000);                            
+  }                                                                             
+  </script>                                                                     
+  {% endblock %}                                                                
+                                                                                
+  ---                                                                           
+  6. history.html                                                               
+                                                                                
+  {% extends "base.html" %}                                                     
+                                                                                
+  {% block title %}History - Trade Reconciliation{% endblock %}                 
+                                                                                
+  {% block content %}                                                           
+  <div class="history-page">                                                    
+      <h1>Reconciliation History</h1>                                           
+                                                                                
+      {% if reports %}                                                          
+          <div class="table-wrapper">                                           
+              <table class="data-table">                                        
+                  <thead>                                                       
+                      <tr>                                                      
+                          <th>Date</th>                                         
+                          <th>Status</th>                                       
+                          <th>Actions</th>                                      
+                      </tr>                                                     
+                  </thead>                                                      
+                  <tbody>                                                       
+                      {% for report in reports %}                               
+                      <tr>                                                      
+                          <td>{{ report.date_display }}</td>                    
+                          <td>                                                  
+                              <span class="status-badge {% if                   
+  report.is_reconciled %}status-ok{% else %}status-warning{% endif %}">         
+                                  {{ "Reconciled" if report.is_reconciled else  
+  "Review Needed" }}                                                            
+                              </span>                                           
+                          </td>                                                 
+                          <td class="action-cell">                              
+                              <a href="{{ url_for('results', date=report.date)  
+  }}" class="btn btn-small">View</a>                                            
+                              {% if report.has_original %}                      
+                              <a href="/download-original/{{ report.date }}"    
+  class="btn btn-small btn-secondary">Download</a>                              
+                              {% endif %}                                       
+                              <form method="POST" action="/delete-report/{{     
+  report.date }}" style="display:inline;">                                      
+                                  <button type="submit" class="btn btn-small    
+  btn-danger" onclick="return confirm('Delete all files for {{                  
+  report.date_display }}?')">Delete</button>                                    
+                              </form>                                           
+                          </td>                                                 
+                      </tr>                                                     
+                      {% endfor %}                                              
+                  </tbody>                                                      
+              </table>                                                          
+          </div>                                                                
+      {% else %}                                                                
+          <p class="empty-state">No reconciliation history yet. Upload a trade  
+  file to get started.</p>                                                      
+      {% endif %}                                                               
+  </div>                                                                        
+  {% endblock %}                                                                
+                                                                                
+  ---                                                                           
+  7. manual_cancels.html                                                        
+                                                                                
+  {% extends "base.html" %}                                                     
+                                                                                
+  {% block title %}Manual Cancels - Trade Reconciliation{% endblock %}          
+                                                                                
+  {% block content %}                                                           
+  <div class="manual-cancels-page">                                             
+      <h1>Manual Cancel Ledger</h1>                                             
+                                                                                
+      <div class="add-cancel-form">                                             
+          <h2>Add New Entry</h2>                                                
+          <form method="POST" class="form-grid">                                
+              <input type="hidden" name="action" value="add">                   
+                                                                                
+              <div class="form-group">                                          
+                  <label for="ticker">Ticker ID</label>                         
+                  <input type="text" id="ticker" name="ticker" required         
+  placeholder="e.g., AAPL">                                                     
+              </div>                                                            
+                                                                                
+              <div class="form-group">                                          
+                  <label for="side">Side</label>                                
+                  <select id="side" name="side" required>                       
+                      <option value="">Select...</option>                       
+                      {% for s in sides %}                                      
+                      <option value="{{ s }}">{{ s }}</option>                  
+                      {% endfor %}                                              
+                  </select>                                                     
+              </div>                                                            
+                                                                                
+              <div class="form-group">                                          
+                  <label for="date">Date</label>                                
+                  <input type="date" id="date" name="date" required value="{{   
+  today }}">                                                                    
+              </div>                                                            
+                                                                                
+              <div class="form-group">                                          
+                  <label for="reason">Reason</label>                            
+                  <input type="text" id="reason" name="reason" required         
+  placeholder="e.g., Verbal cancel from PM">                                    
+              </div>                                                            
+                                                                                
+              <div class="form-group">                                          
+                  <label for="entered_by">Entered By</label>                    
+                  <input type="text" id="entered_by" name="entered_by" required 
+  placeholder="Your name or ID">                                                
+              </div>                                                            
+                                                                                
+              <div class="form-group form-actions">                             
+                  <button type="submit" class="btn btn-primary">Add             
+  Entry</button>                                                                
+              </div>                                                            
+          </form>                                                               
+      </div>                                                                    
+                                                                                
+      <div class="ledger-entries">                                              
+          <h2>Current Entries ({{ entries|length }})</h2>                       
+                                                                                
+          {% if entries %}                                                      
+              <div class="table-wrapper">                                       
+                  <table class="data-table">                                    
+                      <thead>                                                   
+                          <tr>                                                  
+                              <th>Ticker</th>                                   
+                              <th>Side</th>                                     
+                              <th>Date</th>                                     
+                              <th>Reason</th>                                   
+                              <th>Entered By</th>                               
+                              <th>Timestamp</th>                                
+                              <th>Actions</th>                                  
+                          </tr>                                                 
+                      </thead>                                                  
+                      <tbody>                                                   
+                          {% for entry in entries %}                            
+                          <tr>                                                  
+                              <td>{{ entry.TickerID }}</td>                     
+                              <td>{{ entry.Side }}</td>                         
+                              <td>{{ entry.Date }}</td>                         
+                              <td>{{ entry.Reason }}</td>                       
+                              <td>{{ entry.EnteredBy }}</td>                    
+                              <td>{{ entry.Timestamp[:19] if entry.Timestamp    
+  else '' }}</td>                                                               
+                              <td>                                              
+                                  <form method="POST" style="display:inline;">  
+                                      <input type="hidden" name="action"        
+  value="delete">                                                               
+                                      <input type="hidden" name="ticker"        
+  value="{{ entry.TickerID }}">                                                 
+                                      <input type="hidden" name="side" value="{{
+   entry.Side }}">                                                              
+                                      <input type="hidden" name="date" value="{{
+   entry.Date }}">                                                              
+                                      <button type="submit" class="btn btn-small
+   btn-danger" onclick="return confirm('Delete this entry?')">Delete</button>   
+                                  </form>                                       
+                              </td>                                             
+                          </tr>                                                 
+                          {% endfor %}                                          
+                      </tbody>                                                  
+                  </table>                                                      
+              </div>                                                            
+          {% else %}                                                            
+              <p class="empty-state">No manual cancel entries yet.</p>          
+          {% endif %}                                                           
+      </div>                                                                    
+  </div>                                                                        
+  {% endblock %}                                                                
+                      
